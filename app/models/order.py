@@ -73,6 +73,14 @@ class OrderItems(Base, TimestampMixin, SoftDeleteMixin):
     quantity: Mapped[int] = mapped_column(Integer)
     subtotal: Mapped[int] = mapped_column(Integer)
 
+    # اسلیپرباکس: هر قلم باکس یک ردیف جداست (برای موجودی/ارسال) و سهمش از
+    # قیمت واحد باکس توی price/subtotal ثبت می‌شه؛ این‌ها فقط برای گروه‌بندی‌ان.
+    box_id: Mapped[int | None] = mapped_column(
+        ForeignKey("boxes.id", ondelete="SET NULL"), nullable=True
+    )
+    box_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    bundle_key: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
     order: Mapped["Order"] = relationship(back_populates="items")
     product: Mapped["Product"] = relationship(back_populates="order_items")
     color: Mapped["ProductColor"] = relationship()

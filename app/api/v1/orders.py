@@ -72,6 +72,9 @@ def _serialize_order_item(item) -> dict:
         "price": item.price,
         "quantity": item.quantity,
         "subtotal": item.subtotal,
+        "box_id": item.box_id,
+        "box_name": item.box_name,
+        "bundle_key": item.bundle_key,
     }
 
 

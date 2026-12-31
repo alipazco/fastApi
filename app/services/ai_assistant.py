@@ -280,6 +280,7 @@ def _run_add_to_cart(db: Session, current_user: User | None, args: dict) -> dict
             CartItem.product_id == args.get("product_id"),
             CartItem.product_color_id == args.get("product_color_id"),
             CartItem.product_size_id == args.get("product_size_id"),
+            CartItem.bundle_key == "",
         )
         .first()
     )

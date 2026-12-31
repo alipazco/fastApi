@@ -1,4 +1,4 @@
-from sqlalchemy import ForeignKey, Integer, UniqueConstraint
+from sqlalchemy import ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
@@ -29,8 +29,8 @@ class CartItem(Base, TimestampMixin):
     __tablename__ = "cart_items"
     __table_args__ = (
         UniqueConstraint(
-            "cart_id", "product_id", "product_color_id", "product_size_id",
-            name="uq_cart_item_variant",
+            "cart_id", "product_id", "product_color_id", "product_size_id", "bundle_key",
+            name="uq_cart_item_variant_bundle",
         ),
     )
 
@@ -45,7 +45,15 @@ class CartItem(Base, TimestampMixin):
     )
     quantity: Mapped[int] = mapped_column(Integer, default=1)
 
+    # اسلیپرباکس: آیتم‌های یک باکس همه یک bundle_key مشترک دارن ("" = آیتم معمولی).
+    # رشته‌ی خالی (نه NULL) تا یکتایی آیتم‌های معمولی توی MySQL سر جاش بمونه.
+    bundle_key: Mapped[str] = mapped_column(String(36), default="", server_default="")
+    box_id: Mapped[int | None] = mapped_column(
+        ForeignKey("boxes.id", ondelete="SET NULL"), nullable=True
+    )
+
     cart: Mapped["Cart"] = relationship(back_populates="items")
+    box: Mapped["Box"] = relationship()
     product: Mapped["Product"] = relationship()
     color: Mapped["ProductColor"] = relationship()
     size: Mapped["ProductSize"] = relationship()

@@ -9,9 +9,10 @@ from app.api.v1.tapin import cart_to_tapin_products, _split_name
 from app.core.config import settings
 from app.db.session import get_db
 from app.models import (
-    Cart, Coupon, Order, OrderItems, Product, ProductSize, ShippingMethod, Transaction, User, UserAddress,
+    Box, Cart, Coupon, Order, OrderItems, Product, ProductSize, ShippingMethod, Transaction, User, UserAddress,
 )
 from app.schemas.payment import PaymentSendIn, PaymentVerifyIn
+from app.services.boxes import allocate, box_final_price
 from app.services import tapin
 from app.services.tapin import TapinError
 from app.services.zibal import zibal
@@ -86,7 +87,36 @@ def send(
                 return error_response({"error": ["محصول انتخاب‌شده دیگر موجود نیست"]}, 422)
             if (product.quantity or 0) < item.quantity:
                 return error_response({"error": [f"موجودی {product.name} کافی نیست"]}, 422)
-        total_amount += _checkout_unit_price(product, size) * item.quantity
+        if not item.bundle_key:
+            total_amount += _checkout_unit_price(product, size) * item.quantity
+
+    # اسلیپرباکس: هر باکس با «یک قیمت واحد» حساب می‌شه و سهم هر قلم متناسب با
+    # قیمت جداگونه‌ش تقسیم می‌شه (جمع سهم‌ها دقیقاً برابر قیمت باکس)
+    bundles: dict[str, list] = {}
+    for item in cart.items:
+        if item.bundle_key:
+            bundles.setdefault(item.bundle_key, []).append(item)
+    bundle_shares: dict[int, tuple[int, Box]] = {}
+    for group in bundles.values():
+        box = (
+            db.query(Box)
+            .filter(Box.id == group[0].box_id, Box.deleted_at.is_(None), Box.status == 1)
+            .first()
+        )
+        if box is None:
+            return error_response({"error": ["یکی از باکس‌های سبد خرید دیگر موجود نیست؛ آن را حذف کنید"]}, 422)
+        box_price = box_final_price(box)
+        weights = []
+        for item in group:
+            if item.product_size_id is not None:
+                sz = db.query(ProductSize).filter(ProductSize.id == item.product_size_id).first()
+                prod = sz.color.product
+            else:
+                sz, prod = None, db.query(Product).filter(Product.id == item.product_id).first()
+            weights.append(_checkout_unit_price(prod, sz) * item.quantity)
+        total_amount += box_price
+        for item, part in zip(group, allocate(box_price, weights)):
+            bundle_shares[item.id] = (part, box)
 
     coupon = None
     coupon_amount = 0
@@ -174,6 +204,21 @@ def send(
         else:
             size = None
             product = db.query(Product).filter(Product.id == item.product_id).first()
+        if item.id in bundle_shares:
+            part, box = bundle_shares[item.id]
+            db.add(OrderItems(
+                order_id=order.id,
+                product_id=item.product_id,
+                product_color_id=item.product_color_id,
+                product_size_id=item.product_size_id,
+                price=round(part / item.quantity),
+                quantity=item.quantity,
+                subtotal=part,
+                box_id=box.id,
+                box_name=box.name,
+                bundle_key=item.bundle_key,
+            ))
+            continue
         unit_price = _checkout_unit_price(product, size)
         db.add(OrderItems(
             order_id=order.id,
