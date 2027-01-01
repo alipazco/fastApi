@@ -16,6 +16,7 @@ from app.models.cart import Cart, CartItem
 from app.models.tryon import TryOnUsage
 from app.models.occasion import Occasion
 from app.models.box import Box, BoxItem
+from app.models.review import ProductReview, ReviewImage
 from app.models.instagram import InstagramMessage, InstagramEvent
 
 __all__ = [
@@ -43,6 +44,8 @@ __all__ = [
     "Occasion",
     "Box",
     "BoxItem",
+    "ProductReview",
+    "ReviewImage",
     "InstagramMessage",
     "InstagramEvent",
 ]

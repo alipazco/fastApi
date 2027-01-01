@@ -23,6 +23,7 @@ from app.api.v1.tapin import router as tapin_router, admin_router as tapin_admin
 from app.api.v1.pos import admin_router as pos_admin_router
 from app.api.v1.occasions import router as occasions_router, admin_router as occasions_admin_router
 from app.api.v1.boxes import router as boxes_router, admin_router as boxes_admin_router
+from app.api.v1.reviews import router as reviews_router, admin_router as reviews_admin_router
 from app.api.v1.analytics import admin_router as analytics_admin_router
 from app.api.v1.instagram import router as instagram_router, admin_router as instagram_admin_router
 from app.core.config import settings
@@ -77,6 +78,8 @@ app.include_router(occasions_router, prefix="/api/v1")
 app.include_router(occasions_admin_router, prefix="/api/v1")
 app.include_router(boxes_router, prefix="/api/v1")
 app.include_router(boxes_admin_router, prefix="/api/v1")
+app.include_router(reviews_router, prefix="/api/v1")
+app.include_router(reviews_admin_router, prefix="/api/v1")
 app.include_router(instagram_router, prefix="/api/v1")
 app.include_router(instagram_admin_router, prefix="/api/v1")
 
