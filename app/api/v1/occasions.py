@@ -13,7 +13,11 @@ router = APIRouter(tags=["occasions"])
 admin_router = APIRouter(prefix="/admin-panel", tags=["admin-occasions"])
 
 IRAN_OFFSET = timedelta(hours=3, minutes=30)
-THEMES = {"black-friday": "بلک فرایدی"}
+THEMES = {
+    "black-friday": "بلک فرایدی",
+    "christmas": "کریسمس",
+    "valentine": "ولنتاین",
+}
 
 
 def _parse_local(value: str) -> datetime:
