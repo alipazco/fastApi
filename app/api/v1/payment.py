@@ -13,7 +13,7 @@ from app.models import (
 )
 from app.schemas.payment import PaymentSendIn, PaymentVerifyIn
 from app.services.boxes import allocate, box_final_price
-from app.services import tapin
+from app.services import loyalty, tapin
 from app.services.tapin import TapinError
 from app.services.zibal import zibal
 from app.utils.response import success_response, error_response
@@ -126,7 +126,7 @@ def send(
             .filter(Coupon.code == payload.coupon, Coupon.expired_at > datetime.utcnow())
             .first()
         )
-        if coupon is None:
+        if coupon is None or (coupon.user_id is not None and coupon.user_id != current_user.id):
             return error_response({"error": ["کد تخفیف وارد شده وجود ندارد"]}, 422)
 
         already_used = (
@@ -251,7 +251,15 @@ def verify(payload: PaymentVerifyIn, db: Session = Depends(get_db)):
     # (user refreshing the callback page, etc), so this is idempotent rather
     # than an error.
     if transaction.status == 1:
-        return success_response({"status": True, "refNumber": transaction.trans_id})
+        again = None
+        paid = db.query(Order).filter(Order.id == transaction.order_id).first()
+        if paid is not None:
+            held = loyalty.active_coupons(db, paid.user_id)
+            if held:
+                again = {"code": held[0].code, "percentage": held[0].percentage,
+                         "expires_at": held[0].expired_at.isoformat() + "Z",
+                         "tier": loyalty.tier_for(loyalty.lifetime_spend(db, paid.user_id)).label}
+        return success_response({"status": True, "refNumber": transaction.trans_id, "next_coupon": again})
 
     result = zibal.verify(payload.track_id)
 
@@ -318,5 +326,20 @@ def verify(payload: PaymentVerifyIn, db: Session = Depends(get_db)):
     if cart:
         cart.items.clear()
 
+    # باشگاه مشتریان: کد تخفیف خرید بعدی. توی savepoint تا هر خطایی پرداخت رو خراب نکنه.
+    next_coupon = None
+    try:
+        with db.begin_nested():
+            c = loyalty.on_order_paid(db, order)
+            if c is not None:
+                next_coupon = {
+                    "code": c.code, "percentage": c.percentage,
+                    "expires_at": c.expired_at.isoformat() + "Z",
+                    "tier": loyalty.tier_for(loyalty.lifetime_spend(db, order.user_id)).label,
+                }
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("loyalty coupon failed for order %s", order.id)
+
     db.commit()
-    return success_response({"status": True, "refNumber": ref_number})
+    return success_response({"status": True, "refNumber": ref_number, "next_coupon": next_coupon})

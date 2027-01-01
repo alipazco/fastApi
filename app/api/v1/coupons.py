@@ -37,7 +37,8 @@ def check_coupon(
         .filter(Coupon.code == payload.code, Coupon.expired_at > datetime.utcnow())
         .first()
     )
-    if coupon is None:
+    # کد باشگاه فقط برای صاحبش معتبره
+    if coupon is None or (coupon.user_id is not None and coupon.user_id != current_user.id):
         return error_response({"error": ["کد تخفیف وارد شده وجود ندارد"]}, 422)
 
     already_used = (
@@ -63,7 +64,8 @@ def admin_index(
     db: Session = Depends(get_db),
     _: User = Depends(get_current_admin),
 ):
-    query = db.query(Coupon).order_by(Coupon.created_at.desc())
+    # کدهای شخصیِ باشگاه مشتریان توی لیست کدهای دستی نمی‌آن (از صفحه‌ی باشگاه دیده می‌شن)
+    query = db.query(Coupon).filter(Coupon.source == "manual").order_by(Coupon.created_at.desc())
     items, links, meta = paginate(query, request, page, per_page=5)
     return success_response({"coupons": [_serialize(c) for c in items], "links": links, "meta": meta})
 

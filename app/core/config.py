@@ -17,6 +17,8 @@ class Settings(BaseSettings):
 
     GHASEDAK_API_KEY: str = ""
     SMS_IR_API_KEY: str = ""
+    # قالب پیامک SMS.ir برای «کد تخفیف خرید بعدی» (پارامترها: Code, Percent). 0 = ارسال پیامک خاموش
+    SMS_LOYALTY_TEMPLATE_ID: int = 0
     ZIBAL_MERCHANT: str = "zibal"  # "zibal" is Zibal's official test merchant id - swap for the real one in production
     PAYMENT_CALLBACK_URL: str = "http://localhost:3000/payment/verify"
 
